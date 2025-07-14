@@ -21,6 +21,7 @@ export default function Ret10GrocerySelect({
 			location_pin_code: "",
 			items: [
 				{ itemId: "", quantity: 1, location: "" },
+				{ itemId: "", quantity: 1, location: "" },
 			],
 		} as any,
 	});
@@ -33,6 +34,7 @@ export default function Ret10GrocerySelect({
 	const [providerOptions, setProviderOptions] = useState<string[]>([]);
 	const [itemOptions, setItemOptions] = useState<string[]>([]);
 	const [locationOptions, setLocationOptions] = useState<string[]>([]);
+	const [offerOptions, setOfferOptions] = useState<string[]>([]);
 	const [providers, setProviders] = useState<any[]>([]);
 
 	const selectedProvider = watch("provider");
@@ -61,6 +63,10 @@ export default function Ret10GrocerySelect({
 				setLocationOptions(provider.locations.map((l: any) => l.id));
 			}
 
+			const offers = providers
+				.flatMap((p: any) => p.offers || [])
+				.map((offer: any) => offer.id);
+			setOfferOptions(offers);
 		} catch (err) {
 			setErrorWhilePaste("Invalid payload structure.");
 			toast.error("Invalid payload structure. Please check the pasted data.");
@@ -186,7 +192,23 @@ export default function Ret10GrocerySelect({
 					<input {...register("location_pin_code")} className={inputStyle} />
 				</div>
 
-				
+				{offerOptions.length > 0 && (
+					<div className={fieldWrapperStyle}>
+						<label className={labelStyle}>Available Offers</label>
+						{offerOptions.map((offerId) => (
+							<label key={offerId} className="inline-flex gap-2 items-center">
+								<input
+									type="checkbox"
+									value={offerId}
+									{...register(`offers_${offerId}`)}
+									className="accent-blue-600"
+								/>
+								{offerId}
+							</label>
+						))}
+					</div>
+				)}
+
 				{fields.map((field, index) => (
 					<div key={field.id} className="border p-3 rounded space-y-2">
 						<div className={fieldWrapperStyle}>
@@ -267,9 +289,9 @@ function validateFormData(data: FormData): {
 		}
 	}
 
-	// Rule 1: At least 1 item
-	if (!data.items || data.items.length < 1) {
-		errors.push("At least 1 item must be selected.");
+	// Rule 1: At least 2 items
+	if (!data.items || data.items.length < 2) {
+		errors.push("At least 2 items must be selected.");
 	}
 
 	// Rule 2: All items must be unique
@@ -279,6 +301,14 @@ function validateFormData(data: FormData): {
 		errors.push("All selected items must be unique.");
 	}
 
+	// Rule 3: Only one offer can be selected (non-falsy)
+	const offerKeys = Object.keys(data).filter((key) =>
+		key.startsWith("offers_")
+	);
+	const selectedOffers = offerKeys.filter((key) => Boolean(data[key]));
+	if (selectedOffers.length > 1) {
+		errors.push("Only one offer can be selected.");
+	}
 
 	return {
 		valid: errors.length === 0,
